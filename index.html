@@ -59,36 +59,45 @@
       0% { transform: translateY(0) rotate(0deg); opacity: 0.7; }
       100% { transform: translateY(-120vh) rotate(20deg); opacity: 0; }
     }
-    /* ================= EFEK PUSARAN BUNGA MELINGKAR ================= */
+
+    /* =====================================================================
+       EFEK BUNGA MENUTUP LAYAR PENUH (VERSI RINGAN - GRID)
+       - Layar dibagi grid, tiap petak diisi 1 bunga (diatur di JS)
+       - Hanya transform + opacity yang dianimasikan (murah untuk GPU)
+       - Posisi tiap bunga (left/top), ukuran, rotasi awal & delay diisi dari JS
+       - Fase: tumbuh (0-35%) -> bertahan menutup layar (35-75%) -> memudar (75-100%)
+       ===================================================================== */
     .vortex-flower {
       position: fixed;
-      width: 80px;
-      height: 80px;
       object-fit: contain;
       user-select: none;
       pointer-events: none;
       z-index: 9998;
-      top: 50%;
-      left: 50%;
       opacity: 0;
-      animation: vortexAnim 3s cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      animation: vortexAnim 2.6s cubic-bezier(0.22, 0.8, 0.3, 1) both;
     }
     @keyframes vortexAnim {
       0% {
-        transform: translate(-50%, -50%) rotate(0deg) translate(0px) scale(0.1) rotate(0deg);
+        transform: translate(-50%, -50%) rotate(var(--r0)) scale(0);
         opacity: 0;
       }
-      20% { opacity: 1; }
-      55% { opacity: 1; }
-      75% {
+      35% {
+        /* EDIT DI SINI: rotasi saat bunga sudah penuh */
+        transform: translate(-50%, -50%) rotate(calc(var(--r0) + 180deg)) scale(1);
         opacity: 1;
-        transform: translate(-50%, -50%) rotate(var(--rot)) translate(var(--radius)) scale(22) rotate(540deg);
+      }
+      75% {
+        transform: translate(-50%, -50%) rotate(calc(var(--r0) + 230deg)) scale(1.05);
+        opacity: 1;
       }
       100% {
-        transform: translate(-50%, -50%) rotate(var(--rot)) translate(var(--radius)) scale(30) rotate(720deg);
+        transform: translate(-50%, -50%) rotate(calc(var(--r0) + 270deg)) scale(1.15);
         opacity: 0;
       }
     }
+
     /* ================= LAYER 1: LOCKSCREEN ================= */
     #lockscreen {
       position: fixed;
@@ -897,7 +906,7 @@
       .bonus-panel { padding: 24px 16px; }
     }
 
-    /* ===== NEW: OPEN WHEN (pengganti isi Memory Lane) ===== */
+    /* ===== OPEN WHEN (pengganti isi Memory Lane) ===== */
     .openwhen-sub {
       font-size: 0.88rem; color: #7a6068; line-height: 1.6;
       max-width: 460px; margin: -6px auto 22px;
@@ -928,7 +937,7 @@
     .openwhen-card.is-open .openwhen-msg { max-height: 420px; opacity: 1; margin-top: 12px; }
     @media (max-width: 520px) { .openwhen-grid { grid-template-columns: 1fr; } }
 
-    /* ===== NEW: SCENE PAGES (Scene 3 & Scene 4 fullscreen) ===== */
+    /* ===== SCENE PAGES (Scene 3 & Scene 4 fullscreen) ===== */
     .scene-page {
       position: fixed; inset: 0; z-index: 900; display: none;
       overflow-y: auto; padding: 28px 18px 90px;
@@ -1005,7 +1014,7 @@
       .scene-page { padding: 22px 14px 90px; }
     }
 
-    /* ===== NEW: MODAL TEKS DENGAN BORDER CANTIK ===== */
+    /* ===== MODAL TEKS DENGAN BORDER CANTIK ===== */
     .modal-content {
       border: 3px solid transparent;
       background: linear-gradient(#fffafc, #fffafc) padding-box,
@@ -1053,10 +1062,10 @@
   <div id="lockscreen">
     <div class="lock-box" id="lockBox">
       <h2>🔑 Masukkan PIN Masuk</h2>
-      <p>Ada satu angka yang nggak pernah aku lupa. Empat digit, satu kenangan. ✨</p>
+      <p>Ketik 4 digit angka tanggal lahirmu ya! (Contoh: 2804 untuk 28 April) ✨</p>
       <input type="tel" id="passInput" class="pass-input" maxlength="4" placeholder="••••" autocomplete="off">
       <button class="btn-unlock" onclick="checkPassword()">Buka Kado ✨</button>
-      <p id="errorMsg" class="error-msg">Hmm, bukan itu. Coba inget-inget lagi 🥺</p>
+      <p id="errorMsg" class="error-msg">PIN salah, coba ingat-ingat lagi tanggal lahirmu! 😜</p>
     </div>
   </div>
 
@@ -1112,25 +1121,58 @@
       <button class="nav-btn" onclick="scrollToSection('layer-quiz')">🎮 Mini Quiz</button>
     </nav>
 
-    <!-- SECTION 1: GALERI FOTO -->
+    <!-- =====================================================================
+         SECTION 1: GALERI FOTO
+         CARA GANTI FOTO (tiap polaroid punya 2 foto terpisah):
+
+           1) <img src="...">      -> foto KECIL yang tampil di galeri
+           2) data-photo="..."     -> foto BESAR yang muncul di popup saat diklik
+
+         Teks popup juga diatur di sini lewat:
+           data-title="..."  -> judul popup
+           data-text="..."   -> isi cerita popup
+
+         Kalau mau popup pakai foto yang sama dengan thumbnail,
+         isi data-photo dengan path yang sama dengan <img src>.
+         Kalau tidak mau ada foto di popup, kosongkan: data-photo=""
+         ===================================================================== -->
     <section id="layer-gallery" class="section-layer">
       <h3 class="section-title">📸 Galeri Kenangan</h3>
       <div class="gallery">
-        <div class="polaroid" onclick="openStory('Foto Pertama', 'Ingat nggak foto pertama kali kita jalan? Waktu itu kamu masih malu-malu banget haha! ❤️', 'image/image.jpeg')">
+
+        <!-- POLAROID 1 -->
+        <div class="polaroid"
+             data-title="Foto Pertama"
+             data-text="Ingat nggak foto pertama kali kita jalan? Waktu itu kamu masih malu-malu banget haha! ❤️"
+             data-photo="image/image.jpeg"
+             onclick="openStory(this.dataset.title, this.dataset.text, this.dataset.photo)">
           <img src="image/princess 20.jpeg" alt="Momen 1">
           <div class="caption">Momen #1</div>
           <div class="click-hint">(Klik Foto)</div>
         </div>
-        <div class="polaroid" onclick="openStory('Pas Liburan', 'Foto ini pas kita liburan bareng. Muka kamu ngakak banget di sini tapi tetep lucu kok! 🤪', 'image/princess 1.jpeg')">
-          <img src="image/princess 17.jpeg" alt="Momen 2">
+
+        <!-- POLAROID 2 -->
+        <div class="polaroid"
+             data-title="Pas Liburan"
+             data-text="Foto ini pas kita liburan bareng. Muka kamu ngakak banget di sini tapi tetep lucu kok! 🤪"
+             data-photo="image/princess 1.jpeg"
+             onclick="openStory(this.dataset.title, this.dataset.text, this.dataset.photo)">
+          <img src="image/princess 18.jpeg" alt="Momen 2">
           <div class="caption">Momen #2</div>
           <div class="click-hint">(Klik Foto)</div>
         </div>
-        <div class="polaroid" onclick="openStory('Doa Buat Kamu', 'Selamat bertambah usia ya! Semoga semua impianmu tahun ini tercapai dan selalu bahagia. ✨', 'image/princess 3.jpeg')">
-          <img src="image/princess 18.jpeg" alt="Momen 3">
+
+        <!-- POLAROID 3 -->
+        <div class="polaroid"
+             data-title="Doa Buat Kamu"
+             data-text="Selamat bertambah usia ya! Semoga semua impianmu tahun ini tercapai dan selalu bahagia. ✨"
+             data-photo="image/princess 3.jpeg"
+             onclick="openStory(this.dataset.title, this.dataset.text, this.dataset.photo)">
+          <img src="image/princess 17.jpeg" alt="Momen 3">
           <div class="caption">Special Wish</div>
           <div class="click-hint">(Klik Foto)</div>
         </div>
+
       </div>
     </section>
 
@@ -1219,7 +1261,6 @@
       <h2 class="scene-title">Under the Midnight Sky</h2>
       <p class="scene-sub">Dua kejutan kecil buat kamu. Pilih mau mulai dari mana. 🌙🎁</p>
 
-      <!-- ADD-ON SCENES (dipindah dari halaman utama ke sini, isi tidak berubah) -->
       <div class="bonus-scenes" aria-label="Kejutan tambahan">
         <article class="bonus-scene-card">
           <div class="bonus-scene-icon">🗝️</div>
@@ -1331,7 +1372,7 @@ Terima kasih sudah menjadi kamu. Selamat ulang tahun, Anisa. 🤍</p>
   <script>
     // ================= SETTING WA & PIN =================
     const CORRECT_PIN = "2804";
-    const MY_WA_NUMBER = "628563602088";
+    const MY_WA_NUMBER = "628158288559";
 
     function checkPassword() {
       const input = document.getElementById('passInput').value;
@@ -1363,47 +1404,91 @@ Terima kasih sudah menjadi kamu. Selamat ulang tahun, Anisa. 🤍</p>
       if (e.key === 'Enter') checkPassword();
     });
 
-    // ================= EFEK KEJUTAN PUSARAN BUNGA MELINGKAR =================
+    // =====================================================================
+    // EFEK BUNGA MENUTUP LAYAR PENUH (VERSI RINGAN - GRID)
+    //
+    // PENGATURAN - EDIT DI SINI:
+    //   VORTEX_IMAGE         : path gambar bunga (kompres ke ~256x256 px / .webp)
+    //   VORTEX_CELL_DESKTOP  : ukuran petak grid (px) di laptop. KECIL = bunga lebih banyak & padat
+    //   VORTEX_CELL_MOBILE   : ukuran petak grid (px) di HP
+    //   VORTEX_SIZE_FACTOR   : ukuran bunga = petak x angka ini. Harus > 1 supaya
+    //                          bunga saling menumpuk & tidak ada celah (1.5 - 1.8 aman)
+    //   VORTEX_JITTER        : acak posisi (0 = rapi sejajar, 0.2 = agak berantakan alami)
+    //   VORTEX_MAX_DELAY_MS  : selisih waktu bunga tengah vs bunga paling pinggir
+    //   VORTEX_COVER_MS      : kapan layar dianggap tertutup penuh lalu pindah halaman
+    // Durasi animasi & rotasi diatur di CSS: @keyframes vortexAnim
+    // =====================================================================
+    const VORTEX_IMAGE = 'image/flower.png';
+    const VORTEX_CELL_DESKTOP = 260;
+    const VORTEX_CELL_MOBILE = 170;
+    const VORTEX_SIZE_FACTOR = 1.6;
+    const VORTEX_JITTER = 0.15;
+    const VORTEX_MAX_DELAY_MS = 800;
+    const VORTEX_COVER_MS = 1900;
+    const VORTEX_ANIM_MS = 2600; // samakan dengan durasi di CSS (2.6s)
+
+    // Preload supaya bunga tidak "kedip" saat pertama muncul
+    const vortexPreload = new Image();
+    vortexPreload.src = VORTEX_IMAGE;
+    if (vortexPreload.decode) vortexPreload.decode().catch(function () {});
+
     function triggerFlowerVortex(onCoverCallback) {
-      const flowerSlots = [
-        'image/flower.png',
-        'image/flower.png',
-        'image/flower.png',
-        'image/flower.png',
-        'image/flower.png',
-        'image/flower.png',
-        'image/flower.png',
-        'image/flower.png',
-        'image/flower.png',
-        'image/flower.png'
-      ];
-      const totalParticles = 80;
-      const isMobile = window.innerWidth <= 600;
-      for (let i = 0; i < totalParticles; i++) {
-        setTimeout(() => {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const isMobile = W <= 600;
+      const cell = isMobile ? VORTEX_CELL_MOBILE : VORTEX_CELL_DESKTOP;
+      const size = Math.round(cell * VORTEX_SIZE_FACTOR);
+
+      // +1 supaya tepi layar pasti tertutup
+      const cols = Math.ceil(W / cell) + 1;
+      const rows = Math.ceil(H / cell) + 1;
+      const startX = (W - (cols - 1) * cell) / 2;
+      const startY = (H - (rows - 1) * cell) / 2;
+      const maxDist = Math.hypot(W / 2, H / 2);
+
+      // Sembunyikan balon sebentar biar browser tidak menghitung dua animasi sekaligus
+      const balloons = document.getElementById('balloonContainer');
+      if (balloons) balloons.style.display = 'none';
+
+      const created = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = startX + c * cell + (Math.random() * 2 - 1) * cell * VORTEX_JITTER;
+          const y = startY + r * cell + (Math.random() * 2 - 1) * cell * VORTEX_JITTER;
+
           const flower = document.createElement('img');
           flower.className = 'vortex-flower';
-          const randomSlot = flowerSlots[Math.floor(Math.random() * flowerSlots.length)];
-          flower.src = randomSlot;
-          flower.alt = 'Vortex Flower';
-          const angle = (i / totalParticles) * 360 * 5;
-          const maxDimension = Math.max(window.innerWidth, window.innerHeight);
-          const radius = maxDimension * 0.85 + (Math.random() * 200 - 100);
-          flower.style.setProperty('--rot', `${angle}deg`);
-          flower.style.setProperty('--radius', `${radius}px`);
-          const baseSize = isMobile ? 25 : 70;
-          const randomSize = baseSize + Math.random() * (isMobile ? 25 : 50);
-          flower.style.width = `${randomSize}px`;
-          flower.style.height = `${randomSize}px`;
-          document.body.appendChild(flower);
-          setTimeout(() => flower.remove(), 3000);
-        }, i * 20);
-      }
-      setTimeout(() => {
-        if (typeof onCoverCallback === 'function') {
-          onCoverCallback();
+          flower.src = VORTEX_IMAGE;
+          flower.alt = '';
+          flower.decoding = 'async';
+          flower.style.left = x + 'px';
+          flower.style.top = y + 'px';
+          flower.style.width = size + 'px';
+          flower.style.height = size + 'px';
+          flower.style.setProperty('--r0', Math.round(Math.random() * 360) + 'deg');
+
+          // Bunga dekat tengah muncul duluan, pinggir belakangan (efek menyebar)
+          const dist = Math.hypot(x - W / 2, y - H / 2);
+          const delay = (dist / maxDist) * VORTEX_MAX_DELAY_MS + Math.random() * 60;
+          flower.style.animationDelay = Math.round(delay) + 'ms';
+
+          created.push(flower);
         }
-      }, 1700);
+      }
+
+      // Masukkan semua sekaligus (hanya 1x reflow)
+      const frag = document.createDocumentFragment();
+      created.forEach(function (f) { frag.appendChild(f); });
+      document.body.appendChild(frag);
+
+      // Bersihkan semua bunga setelah animasi selesai
+      setTimeout(function () {
+        created.forEach(function (f) { f.remove(); });
+      }, VORTEX_ANIM_MS + VORTEX_MAX_DELAY_MS + 200);
+
+      setTimeout(function () {
+        if (typeof onCoverCallback === 'function') onCoverCallback();
+      }, VORTEX_COVER_MS);
     }
 
     // ================= TRANSISI DARI LAYER 2 KE LAYER 3 =================
@@ -1413,6 +1498,9 @@ Terima kasih sudah menjadi kamu. Selamat ulang tahun, Anisa. 🤍</p>
         gate.style.opacity = '0';
         gate.style.visibility = 'hidden';
         gate.style.display = 'none';
+        // Tampilkan balon lagi setelah transisi
+        const balloons = document.getElementById('balloonContainer');
+        if (balloons) balloons.style.display = '';
         initTypedText();
         confetti({
           particleCount: 140,
@@ -1427,7 +1515,7 @@ Terima kasih sudah menjadi kamu. Selamat ulang tahun, Anisa. 🤍</p>
       const target = document.getElementById(sectionId);
       if (target) {
         target.scrollIntoView({ behavior: 'smooth' });
-        confetti({ particleCount: 20, spread: 50, origin: { y: 0.8 } });
+        confetti({ particleCount: 25, spread: 50, origin: { y: 0.8 } });
       }
     }
 
@@ -1446,6 +1534,8 @@ Terima kasih sudah menjadi kamu. Selamat ulang tahun, Anisa. 🤍</p>
     }
 
     // ================= MODAL STORY SYSTEM =================
+    // openStory(judul, teks, pathFoto)
+    // Dipanggil dari polaroid lewat data-title, data-text, data-photo
     function openStory(title, text, imgSrc) {
       document.getElementById('modalTitle').innerText = title;
       document.getElementById('modalText').innerText = text;
@@ -1573,7 +1663,7 @@ Terima kasih sudah menjadi kamu. Selamat ulang tahun, Anisa. 🤍</p>
       openStory('🎁 Hadiah Rahasia!', 'Kado terindah bukan cuma sesuatu yang dibungkus pita, tapi senyuman kamu hari ini! Terima kasih udah tumbuh jadi orang yang hebat. Happy Birthday! 🥳❤️', '');
     }
 
-    // ===== ADD-ON SCENES: fungsi lama (tidak diubah) =====
+    // ===== ADD-ON SCENES =====
     const mysteryGiftMessages = [
       '🎀 Kado pertama: semoga kamu selalu dikelilingi orang-orang yang bikin kamu merasa disayang dan dihargai.',
       '💖 Kado kedua: semoga hal-hal yang selama ini kamu usahakan pelan-pelan menemukan jalannya.',
@@ -1627,7 +1717,7 @@ Terima kasih sudah menjadi kamu. Selamat ulang tahun, Anisa. 🤍</p>
       }
     });
 
-    // ===== NEW: OPEN WHEN =====
+    // ===== OPEN WHEN =====
     function toggleOpenWhen(card) {
       const wasOpen = card.classList.contains('is-open');
       card.classList.toggle('is-open');
@@ -1640,7 +1730,7 @@ Terima kasih sudah menjadi kamu. Selamat ulang tahun, Anisa. 🤍</p>
       }
     }
 
-    // ===== NEW: SCENE NAVIGATION (Scene 3 & Scene 4) =====
+    // ===== SCENE NAVIGATION (Scene 3 & Scene 4) =====
     function openScene(id) {
       document.querySelectorAll('.scene-page.is-open').forEach(function (s) { s.classList.remove('is-open'); });
       const scene = document.getElementById(id);
@@ -1657,7 +1747,7 @@ Terima kasih sudah menjadi kamu. Selamat ulang tahun, Anisa. 🤍</p>
       if (!document.querySelector('.scene-page.is-open')) document.body.style.overflow = '';
     }
 
-    // ===== NEW: FINALE SURPRISE (kupon traktir) =====
+    // ===== FINALE SURPRISE (kupon traktir) =====
     let finaleStarted = false;
 
     function startFinaleSurprise() {
